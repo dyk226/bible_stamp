@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1e3166">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="묵상 도장">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>맥체인 묵상 도장</title>
+<meta name="description" content="맥체인 성경읽기표 남은 구약 분량을 하루 분량으로 읽고, 읽은 날마다 도장을 찍고 짧은 묵상 노트를 남기는 앱.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Song+Myung&family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111318);--panel:light-dark(#f1f2f5,#1a1d24);--ink:light-dark(#15171c,#ecebe6);--mute:light-dark(#646a75,#9ba1ac);--line:light-dark(#dcdfe5,#2b2f38);--seal:light-dark(#cf3328,#ff5b48);--blue:light-dark(#22366c,#a9bdf2);--band:light-dark(#1e3166,#16223f);--bandink:#f4f1ea}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Song Myung","Gowun Batang",serif;font-weight:400;line-height:1.15;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--seal);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+.mute{color:var(--mute)}.small{font-size:14px}
+.primary{background:var(--seal);color:#fff;border:0;border-radius:12px;padding:12px 22px;min-height:48px;font-weight:600}
+.primary:disabled{opacity:.4;cursor:default}
+.ghost{background:transparent;border:1.5px solid var(--line);border-radius:12px;padding:10px 16px;min-height:44px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ink" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="4" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 2.5" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in" result="s"/><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="9" result="w"/><feDisplacementMap in="s" in2="w" scale="3"/></filter></svg>
+
+<style>
+.band{background:var(--band);color:var(--bandink)}
+.band .wrap{padding-top:calc(22px + env(safe-area-inset-top));padding-bottom:0}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px}
+.top h1{font-size:clamp(30px,5vw,44px)}
+.prog{min-width:220px;flex:1 1 260px;max-width:420px}
+.prog p{margin:0 0 6px;font-size:14px;opacity:.85}
+.bar{height:8px;border-radius:8px;background:rgba(255,255,255,.18);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--seal);border-radius:8px}
+nav{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+nav button{background:transparent;border:0;color:var(--bandink);opacity:.7;padding:12px 16px;min-height:48px;border-radius:12px 12px 0 0;font-weight:500;white-space:nowrap}
+nav button[aria-current=page]{opacity:1;background:var(--bg);color:var(--ink)}
+</style>
+<header class="band">
+  <div class="wrap">
+    <div class="top">
+      <h1>맥체인 묵상 도장</h1>
+      <div class="prog"><p id="hProg">구약 1독까지 진도 계산 중…</p><div class="bar"><i id="hBar" style="width:0"></i></div></div>
+    </div>
+    <nav aria-label="화면">
+      <button data-v="today">오늘</button>
+      <button data-v="stamps">도장판</button>
+      <button data-v="notes">묵상 노트</button>
+      <button data-v="plan">진도·설정</button>
+    </nav>
+  </div>
+</header>
+
+<style>
+main{padding:26px 0 calc(60px + env(safe-area-inset-bottom))}
+.dayline{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin-bottom:16px}
+.dayline h2{font-size:clamp(28px,4.4vw,40px)}
+.tgrid{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.tgrid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:start}}
+.ticket{position:relative;background:var(--panel);border-radius:22px;padding:26px 24px 24px;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 18px;
+  -webkit-mask:radial-gradient(circle 13px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 13px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;
+  mask:radial-gradient(circle 13px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 13px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
+.tk-lab{margin:0 0 10px;color:var(--blue);font-weight:600}
+#tkList{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.uc{background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:10px 14px}
+.unit{display:flex;align-items:center;gap:14px;min-height:50px;cursor:pointer;border-radius:10px}
+.unit input{position:absolute;opacity:0;width:1px;height:1px}
+.unit .box{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center}
+.uc.on .box{background:var(--blue);border-color:var(--blue)}
+.uc.on .box::after{content:"";width:10px;height:16px;border:solid var(--bg);border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+.unit:has(input:focus-visible){outline:3px solid var(--seal);outline-offset:2px}
+.unit:has(input:disabled){cursor:default}
+.ut{display:flex;flex-direction:column;font-family:"Song Myung",serif;font-size:clamp(21px,3vw,26px);line-height:1.2}
+.ut small{font-family:"IBM Plex Sans KR",sans-serif;font-size:13px;color:var(--mute);margin-bottom:3px}
+.uc.on .ut{color:var(--blue)}
+.reads{display:flex;flex-wrap:wrap;gap:6px;padding-left:44px;margin-top:6px}
+.reads a{display:inline-flex;align-items:center;min-height:34px;padding:4px 12px;border-radius:999px;border:1.5px solid var(--line);color:var(--blue);font-size:13px;font-weight:500;text-decoration:none;background:var(--panel)}
+.reads a:hover{border-color:var(--blue)}
+.reads a.gp{color:var(--mute);background:transparent}
+.tk-seal{width:clamp(108px,20vw,150px);aspect-ratio:1;border:2px dashed var(--line);border-radius:50%;display:grid;place-items:center;color:var(--mute);font-size:14px;align-self:start;text-align:center}
+.tk-seal.stamped{border-color:transparent;color:var(--seal)}
+.tk-seal svg{width:100%;height:100%}
+.tk-seal.pop svg{animation:pop .42s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes pop{0%{transform:scale(1.7) rotate(-18deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(var(--r,0deg))}}
+#tkHint{grid-column:1/-1;margin:6px 0 0}
+@media(max-width:560px){.ticket{grid-template-columns:minmax(0,1fr);padding:22px 18px 20px}.tk-seal{position:absolute;top:10px;right:12px;width:100px;z-index:1;pointer-events:none}.tk-seal:not(.stamped){display:none}}
+.note{background:var(--bg);border:1.5px solid var(--line);border-radius:22px;padding:22px;display:grid;gap:12px}
+.note h3,.donebox h3{font-size:26px}
+label{display:grid;gap:5px;font-size:14px;font-weight:500}
+input[type=date],input[type=search],input:not([type]),textarea{width:100%;font-size:16px;font-weight:400;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
+textarea{resize:vertical;line-height:1.55}
+#nVerse,#mVerse{font-family:"Gowun Batang",serif}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px}
+.chips button{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;min-height:36px;font-size:14px}
+.donebox{border:1.5px solid var(--line);border-radius:22px;padding:22px;display:grid;gap:12px}
+.verse{font-family:"Gowun Batang",serif;font-size:17px;margin:0;padding-left:14px;border-left:3px solid var(--seal)}
+.ref{font-weight:600;margin:0;color:var(--blue)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<main>
+<section id="v-today" class="view">
+  <div class="wrap">
+    <div class="dayline"><h2 id="tDate"></h2><p id="tStats" class="mute" style="margin:0"></p></div>
+    <div class="tgrid">
+      <div class="ticket" id="ticket">
+        <div>
+          <p class="tk-lab" id="tkLab">오늘 읽을 말씀</p>
+          <ul id="tkList"></ul>
+        </div>
+        <div class="tk-seal" id="tkSeal"><span>도장<br>자리</span></div>
+        <p id="tkHint" class="mute small">불러오는 중…</p>
+      </div>
+      <form id="noteForm" class="note" autocomplete="off">
+        <h3>묵상 노트</h3>
+        <label>날짜<input type="date" id="nDate"></label>
+        <label>묵상 구절<input id="nRef" placeholder="예: 사무엘상 17:45"></label>
+        <div id="refChips" class="chips"></div>
+        <label><span>구절 본문 <span class="mute" style="font-weight:400">(선택)</span></span><textarea id="nVerse" rows="2" placeholder="붙잡은 구절을 옮겨 적어요"></textarea></label>
+        <label>묵상<textarea id="nNote" rows="4" placeholder="오늘 마음에 남은 것, 짧게 한두 줄"></textarea></label>
+        <button id="stampBtn" class="primary" type="submit" disabled>도장 찍기</button>
+        <p id="nMsg" class="small mute" style="margin:0"></p>
+      </form>
+      <div id="doneBox" class="donebox" hidden>
+        <h3>오늘 묵상 완료</h3>
+        <p id="dRef" class="ref"></p>
+        <p id="dVerse" class="verse"></p>
+        <p id="dNote" style="margin:0;white-space:pre-wrap"></p>
+        <div class="row"><button id="moreBtn" class="primary" type="button">다음 분량 더 읽기</button><button id="editToday" class="ghost" type="button">노트 고치기</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.calhead{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.calhead h2{font-size:clamp(28px,4.4vw,40px);flex:1}
+.calhead button{width:48px;height:48px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);font-size:22px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.stats div{background:var(--panel);border-radius:16px;padding:12px 14px}
+.stats b{display:block;font-family:"Song Myung",serif;font-weight:400;font-size:clamp(26px,4vw,36px);line-height:1.1;color:var(--seal)}
+.stats span{font-size:13px;color:var(--mute)}
+@media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wd{text-align:center;font-size:13px;color:var(--mute);padding:4px 0}
+.wd:first-child{color:var(--seal)}
+.day{position:relative;aspect-ratio:1;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);padding:0;display:grid;place-items:center;color:var(--seal)}
+.day span{position:absolute;left:8px;top:5px;font-size:13px;color:var(--mute)}
+.day.today{border-color:var(--blue);border-width:2.5px}
+.day.today span{color:var(--blue);font-weight:600}
+.day svg{width:80%;height:80%}
+.day:disabled{cursor:default}
+</style>
+<section id="v-stamps" class="view" hidden>
+  <div class="wrap">
+    <div class="calhead"><button id="calPrev" aria-label="이전 달">‹</button><h2 id="calTitle"></h2><button id="calNext" aria-label="다음 달">›</button></div>
+    <div class="stats" id="statRow"></div>
+    <div class="cal" id="cal"></div>
+  </div>
+</section>
+
+<style>
+.nhead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.nhead h2{font-size:clamp(28px,4.4vw,40px)}
+.nhead input{max-width:320px}
+#nList{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.entry{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;text-align:left;background:var(--panel);border:0;border-radius:18px;padding:16px;align-items:start}
+.entry .sw{color:var(--seal);text-align:center;font-size:13px}
+.entry .sw svg{width:60px;height:60px;display:block}
+.entry .eh,.entry .ps,.entry .ref,.entry .verse,.entry .nt{display:block}
+.entry .eh{margin:0 0 2px;font-size:15px;font-weight:600}
+.entry .ps{font-size:13px;color:var(--mute);margin:0 0 8px}
+.entry .verse{font-size:16px;margin:6px 0}
+.entry .nt{margin:6px 0 0;white-space:pre-wrap}
+.empty{padding:40px 0;text-align:center}
+</style>
+<section id="v-notes" class="view" hidden>
+  <div class="wrap">
+    <div class="nhead"><h2>묵상 노트</h2><input id="q" type="search" placeholder="구절이나 내용으로 찾기" aria-label="묵상 노트 검색"></div>
+    <div id="nList"></div>
+  </div>
+</section>
+
+<style>
+.ph{font-size:clamp(28px,4.4vw,40px);margin-bottom:8px}
+#eta{font-size:18px;margin:0 0 20px;max-width:70ch}
+#eta b{color:var(--seal);font-weight:600}
+.lines{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-bottom:28px}
+.ln{background:var(--panel);border-radius:18px;padding:16px 18px}
+.ln h3{font-size:22px}
+.ln p{margin:2px 0 10px;font-size:14px;color:var(--mute)}
+.ln .bar{background:var(--line)}
+.ln .bar i{background:var(--blue)}
+.ln .cnt{display:flex;justify-content:space-between;font-size:14px;margin-top:6px}
+.sets{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-bottom:30px}
+.fld>span{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 16px;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--bg);font-weight:600}
+.sealrow{display:flex;gap:12px;align-items:center}
+.sealrow svg{width:64px;height:64px;color:var(--seal);flex:none}
+.maphead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.maphead h3{font-size:26px}
+.tog{display:flex;align-items:center;gap:8px;font-weight:500;cursor:pointer}
+.tog input{width:20px;height:20px;accent-color:var(--blue)}
+.mline{margin-bottom:18px}
+.mline>h4{margin:0 0 8px;font-size:15px;color:var(--blue)}
+.bk{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:8px;align-items:start;padding:6px 0;border-top:1px solid var(--line)}
+.bk b{font-weight:500;font-size:14px;padding-top:4px}
+.pills{display:flex;flex-wrap:wrap;gap:4px}
+.pill{border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:3px 7px;font-size:12px;min-height:28px;color:var(--mute)}
+.pill.d{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+.pill.pre{background:var(--line);border-color:var(--line);color:var(--mute)}
+.pill:disabled{cursor:default}
+.editing .pill:not(:disabled){outline:1.5px dashed var(--seal);outline-offset:1px}
+.acctbox{background:var(--panel);border-radius:18px;padding:18px;margin-bottom:30px;display:grid;gap:10px}
+.acctbox h3{font-size:24px}
+.acctbox p{margin:0}
+.backup{margin-top:26px;border-top:1px solid var(--line);padding-top:14px}
+.backup summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.backup textarea{font-family:ui-monospace,monospace;font-size:13px;margin:8px 0}
+</style>
+<section id="v-plan" class="view" hidden>
+  <div class="wrap">
+    <h2 class="ph">진도와 읽는 방법</h2>
+    <p id="eta"></p>
+    <div class="lines" id="lines"></div>
+    <div class="sets">
+      <div class="fld"><span>읽는 순서</span><div class="seg" id="segMode"><button type="button" data-v="seq">순서대로</button><button type="button" data-v="par">나란히</button></div><p class="small mute" id="modeDesc" style="margin:6px 0 0"></p></div>
+      <div class="fld"><span>하루 분량 (맥체인 하루치 기준)</span><div class="seg" id="segPer"><button type="button" data-v="1">1회분</button><button type="button" data-v="2">2회분</button><button type="button" data-v="3">3회분</button><button type="button" data-v="4">4회분</button></div></div>
+      <div class="fld"><span>본문 번역</span><div class="seg" id="segVer"><button type="button" data-v="both">새번역 | 개역개정</button><button type="button" data-v="SAENEW">새번역만</button><button type="button" data-v="GAE">개역개정만</button></div><p class="small mute" style="margin:6px 0 0">'본문' 버튼을 누르면 대한성서공회 성경 페이지가 열려요. 첫 번째는 새번역과 개역개정을 같이 보여줘요.</p></div>
+      <div class="fld"><span>갓피플성경 버튼</span><div class="seg" id="segGp"><button type="button" data-v="short">단축어로 열기</button><button type="button" data-v="store">앱스토어로</button><button type="button" data-v="off">숨기기</button></div>
+        <label style="margin-top:10px">단축어 이름<input id="gpName" maxlength="40"></label>
+        <p class="small mute" style="margin:6px 0 0">아이폰 단축어 앱에서 '앱 열기 → 갓피플성경' 단축어를 위 이름으로 만들어 두면, 버튼이 그 단축어를 실행해서 앱이 바로 열려요. 장까지 찾아가 주지는 못해요. 안드로이드에서는 스토어로 열려요.</p></div>
+      <div class="fld"><span>도장 글자 (최대 4자)</span><div class="sealrow"><input id="sealTxt" maxlength="4" aria-label="도장 글자"><span id="sealPrev"></span></div></div>
+    </div>
+    <div class="acctbox"><h3>계정 · 기기 간 동기화</h3><div id="acct"><p class="mute">동기화 준비 중…</p></div></div>
+    <div class="maphead"><h3>전체 진도표</h3><label class="tog"><input type="checkbox" id="editTog">직접 체크하기</label></div>
+    <p class="small mute" id="mapHint" style="margin:0 0 10px">회색은 이미 읽은 6/25~8/24분, 파란색은 도장으로 읽은 분량이에요.</p>
+    <div id="map"></div>
+    <details class="backup">
+      <summary>백업</summary>
+      <p class="small mute">기록 전체를 글자로 복사해 두거나, 복사해 둔 걸 붙여넣어 되살릴 수 있어요.</p>
+      <div class="row"><button id="bkCopy" class="ghost" type="button">백업 복사</button><button id="bkLoad" class="ghost" type="button">붙여넣은 백업 불러오기</button></div>
+      <textarea id="bk" rows="4" placeholder="여기에 백업을 붙여넣기" aria-label="백업 내용"></textarea>
+      <p id="bkMsg" class="small mute" style="margin:0"></p>
+    </details>
+  </div>
+</section>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;background:rgba(10,12,18,.55);display:grid;place-items:center;padding:16px;z-index:10}
+.sheet{background:var(--bg);border-radius:22px;padding:22px;width:min(560px,100%);max-height:92vh;overflow:auto;display:grid;gap:12px}
+.sheet h3{font-size:26px}
+.danger{background:transparent;border:1.5px solid var(--seal);color:var(--seal);border-radius:12px;padding:10px 16px;min-height:44px;margin-left:auto}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-size:14px;z-index:20;max-width:90vw}
+</style>
+<div id="modal" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <h3 id="mTitle"></h3>
+    <p id="mUnits" class="small mute" style="margin:0"></p>
+    <label>묵상 구절<input id="mRef"></label>
+    <label>구절 본문<textarea id="mVerse" rows="2"></textarea></label>
+    <label>묵상<textarea id="mNote" rows="5"></textarea></label>
+    <div class="row"><button id="mSave" class="primary" type="button">저장</button><button id="mClose" class="ghost" type="button">닫기</button><button id="mDel" class="danger" type="button">삭제</button></div>
+    <p id="mMsg" class="small" style="margin:0;color:var(--seal)"></p>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="data/plan.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const D = window.BIBLE_PLAN;
+const LINE = {
+  F: {name: '가정 왼쪽 · 역사서', short: '역사서', range: '신명기 30장 → 역대하 36장'},
+  P: {name: '가정 오른쪽 · 시편', short: '시편', range: '시편 119:73 → 150편'},
+  S: {name: '개인 왼쪽 · 선지서', short: '선지서', range: '이사야 57장 → 말라기 4장'}
+};
+const U = {}, IDS = {F: [], P: [], S: []};
+for (const k of 'FPS') for (const a of D[k]) { U[a[0]] = {id: a[0], b: a[1], t: a[2], ch: a[3], pre: !!a[4], k}; IDS[k].push(a[0]); }
+const ALL = [...IDS.F, ...IDS.P, ...IDS.S];
+const DEF = {mode: 'seq', per: 2, seal: '묵상', txt: 'both', gp: 'short', gpName: '갓피플성경', checked: [], extra: [], upd: 0};
+const BK = {'사무엘상': '1SA', '사무엘하': '2SA', '열왕기상': '1KI', '열왕기하': '2KI', '역대상': '1CH', '역대하': '2CH', '시편': 'PSA', '이사야': 'ISA', '예레미야': 'JER', '예레미야애가': 'LAM', '에스겔': 'EZK', '다니엘': 'DAN', '호세아': 'HOS', '요엘': 'JOL', '아모스': 'AMO', '오바댜': 'OBA', '요나': 'JON', '미가': 'MIC', '나훔': 'NAM', '하박국': 'HAB', '스바냐': 'ZEP', '학개': 'HAG', '스가랴': 'ZEC', '말라기': 'MAL'};
+const TXT = ['both', 'SAENEW', 'GAE'];
+const txt = () => TXT.includes(S.txt) ? S.txt : 'both';
+const VER = {both: 'RNKSV,NKRV', SAENEW: 'RNKSV', GAE: 'NKRV'};
+const readUrl = (b, c) => `https://bible.bskorea.or.kr/bible/${VER[txt()]}/${BK[b]}.${c}`;
+const ANDROID = /Android/i.test(navigator.userAgent);
+const GPMODES = ['short', 'store', 'off'];
+const gpMode = () => GPMODES.includes(S.gp) ? S.gp : 'short';
+const STORE = ANDROID ? 'https://play.google.com/store/apps/details?id=com.godpeople.GPBIBLE' : 'https://apps.apple.com/kr/app/id511852665';
+const gpLink = () => {
+  const m = gpMode();
+  if (m === 'off') return '';
+  if (m === 'short' && !ANDROID) return `<a class="gp" href="shortcuts://run-shortcut?name=${encodeURIComponent(S.gpName || '갓피플성경')}">갓피플성경 ↗</a>`;
+  return `<a class="gp" href="${STORE}" target="_blank" rel="noopener">갓피플성경 ↗</a>`;
+};
+const reads = u => BK[u.b] ? `<div class="reads">${u.ch.map(c => `<a href="${readUrl(u.b, c)}" target="_blank" rel="noopener">${c}${u.b === '시편' ? '편' : '장'} 본문 ↗</a>`).join('')}${gpLink()}</div>` : '';
+const LK = 'bible-stamp:data';
+let S = {...DEF}, E = {}, TOMB = {}, ready = true;
+let more = false, editing = false, modalDate = null, delArm = false, view = 'today';
+const now0 = new Date(); let calY = now0.getFullYear(), calMo = now0.getMonth();
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const today = () => ymd(new Date());
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const WD = '일월화수목금토';
+const fmtLong = s => { const d = parse(s); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일`; };
+const fmtFull = d => `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
+const clone = o => JSON.parse(JSON.stringify(o));
+const rot = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 997; return (h % 29) - 14; };
+
+function seal(txt, r = 0, sub = '') {
+  const ch = [...(txt || '묵상')].slice(0, 4), n = ch.length;
+  const rows = n <= 2 ? [ch.join('')] : [ch.slice(0, 2).join(''), ch.slice(2).join('')];
+  const fs = n === 1 ? 44 : n === 2 ? 30 : 25;
+  const top = sub ? (rows.length === 1 ? 47 : 36) : (rows.length === 1 ? 52 : 38);
+  const gap = 26;
+  const t = rows.map((w, i) => `<text x="50" y="${top + i * gap}" text-anchor="middle" dominant-baseline="central" font-size="${fs}" font-family="Song Myung,serif" fill="currentColor" letter-spacing="1">${esc(w)}</text>`).join('');
+  const sb = sub ? `<text x="50" y="${rows.length === 1 ? 74 : 80}" text-anchor="middle" dominant-baseline="central" font-size="10" font-family="IBM Plex Sans KR,sans-serif" fill="currentColor">${esc(sub)}</text>` : '';
+  return `<svg viewBox="0 0 100 100" style="--r:${r}deg;transform:rotate(${r}deg)" role="img" aria-label="도장"><g filter="url(#ink)"><circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="6"/><circle cx="50" cy="50" r="36.5" fill="none" stroke="currentColor" stroke-width="1.6"/>${t}${sb}</g></svg>`;
+}
+
+function doneSet() { const s = new Set(S.extra); for (const e of Object.values(E)) for (const u of e.units || []) s.add(u); return s; }
+const isDone = (id, ds) => U[id].pre || ds.has(id);
+function queue(ds) {
+  const und = k => IDS[k].filter(id => !isDone(id, ds));
+  const F = und('F'), P = und('P'), X = und('S');
+  if (S.mode !== 'par') return [...F, ...P, ...X];
+  const A = [...F, ...P], q = [];
+  for (let i = 0; i < Math.max(A.length, X.length); i++) { if (A[i]) q.push(A[i]); if (X[i]) q.push(X[i]); }
+  return q;
+}
+function todayUnits(ds) {
+  const q = queue(ds), set = new Set(q.slice(0, S.per));
+  for (const c of S.checked) if (U[c] && !isDone(c, ds)) set.add(c);
+  return q.filter(id => set.has(id));
+}
+function stats() {
+  const ds = Object.keys(E).sort(), has = new Set(ds);
+  let cur = 0, d = new Date();
+  if (!has.has(ymd(d))) d = addDays(d, -1);
+  while (has.has(ymd(d))) { cur++; d = addDays(d, -1); }
+  let best = 0, run = 0, prev = null;
+  for (const s of ds) { run = prev && ymd(addDays(prev, 1)) === s ? run + 1 : 1; best = Math.max(best, run); prev = parse(s); }
+  return {cur, best, total: ds.length};
+}
+function eta(ds) {
+  const doneN = ALL.filter(id => isDone(id, ds)).length, rem = ALL.length - doneN;
+  const start = E[today()] ? addDays(new Date(), 1) : new Date();
+  return {doneN, rem, end: rem ? addDays(start, Math.ceil(rem / S.per) - 1) : null};
+}
+
+/* ---------- saving (이 기기 먼저, 로그인하면 Supabase로 동기화) ---------- */
+function loadLocal() {
+  try { const j = JSON.parse(localStorage.getItem(LK) || 'null'); if (j) { S = {...DEF, ...j.S}; E = j.E || {}; TOMB = j.T || {}; } } catch (err) {}
+}
+function writeLocal() {
+  try { localStorage.setItem(LK, JSON.stringify({S, E, T: TOMB})); return true; }
+  catch (err) { toast('이 기기에 저장하지 못했어요. 백업을 복사해 두세요.'); return false; }
+}
+function persist() { writeLocal(); scheduleSync(); }
+function saveState() { S.upd = Date.now(); persist(); }
+function saveEntry() { persist(); }
+function dropEntry(date) { TOMB[date] = Date.now(); persist(); }
+
+let tt = null;
+function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 3200); }
+
+/* ---------- rendering ---------- */
+function renderHeader(ds) {
+  const {doneN} = eta(ds), pct = Math.round(doneN / ALL.length * 100);
+  $('hProg').textContent = `구약 1독까지 ${doneN} / ${ALL.length}회분 · ${pct}%`;
+  $('hBar').style.width = pct + '%';
+}
+
+function renderToday(ds) {
+  const t = today(), te = E[t], doneView = !!te && !more;
+  $('tDate').textContent = fmtLong(t);
+  const st = stats();
+  $('tStats').textContent = `연속 ${st.cur}일 · 도장 ${st.total}개`;
+  const units = doneView ? te.units.filter(id => U[id]) : todayUnits(ds);
+  $('tkLab').textContent = doneView ? '오늘 읽은 말씀' : te ? '이어서 더 읽기' : '오늘 읽을 말씀';
+  $('tkList').innerHTML = units.length ? units.map(id => {
+    const u = U[id], on = doneView || S.checked.includes(id);
+    return `<li class="uc${on ? ' on' : ''}"><label class="unit"><input type="checkbox" data-u="${id}"${on ? ' checked' : ''}${doneView || !ready ? ' disabled' : ''}><span class="box"></span><span class="ut"><small>${LINE[u.k].short}</small>${esc(u.t)}</span></label>${reads(u)}</li>`;
+  }).join('') : '<li class="mute">남은 분량이 없어요. 구약 1독 완주!</li>';
+  const sl = $('tkSeal');
+  if (doneView) { const d = parse(t); sl.classList.add('stamped'); sl.innerHTML = seal(S.seal, rot(t), `${d.getMonth() + 1}.${d.getDate()}`); }
+  else { sl.classList.remove('stamped', 'pop'); sl.innerHTML = '<span>도장<br>자리</span>'; }
+  $('tkHint').textContent = !ready ? '기록을 불러오는 중…' : doneView ? '' : units.length ? '다 읽은 분량을 체크하고, 노트를 쓴 뒤 도장을 찍어요.' : '';
+  $('noteForm').hidden = doneView;
+  $('doneBox').hidden = !doneView;
+  if (doneView) {
+    $('dRef').textContent = te.ref || '';
+    $('dRef').hidden = !te.ref;
+    $('dVerse').textContent = te.verse || '';
+    $('dVerse').hidden = !te.verse;
+    $('dNote').textContent = te.note || (te.ref || te.verse ? '' : '(노트 없이 도장만 찍었어요)');
+    $('moreBtn').hidden = !queue(ds).length;
+  } else {
+    const chips = [];
+    for (const id of units) for (const c of U[id].ch) chips.push(`${U[id].b} ${c}:`);
+    $('refChips').innerHTML = [...new Set(chips)].map(c => `<button type="button" data-ref="${esc(c)}">${esc(c)}</button>`).join('');
+    updStampBtn();
+  }
+}
+function updStampBtn() {
+  const ds = doneSet(), cnt = todayUnits(ds).filter(id => S.checked.includes(id)).length;
+  $('stampBtn').disabled = !ready || !cnt;
+  $('stampBtn').textContent = cnt ? `도장 찍기 (${cnt}회분)` : '도장 찍기';
+}
+
+function renderCal() {
+  const first = new Date(calY, calMo, 1), days = new Date(calY, calMo + 1, 0).getDate(), off = first.getDay(), t = today();
+  $('calTitle').textContent = `${calY}년 ${calMo + 1}월`;
+  let h = [...WD].map(w => `<div class="wd">${w}</div>`).join('') + '<div></div>'.repeat(off), cnt = 0;
+  for (let d = 1; d <= days; d++) {
+    const s = `${calY}-${pad(calMo + 1)}-${pad(d)}`, e = E[s];
+    if (e) cnt++;
+    h += `<button class="day${s === t ? ' today' : ''}" data-d="${s}"${e ? '' : ' disabled'} aria-label="${calMo + 1}월 ${d}일${e ? ', 도장 있음' : ''}"><span>${d}</span>${e ? seal(S.seal, rot(s)) : ''}</button>`;
+  }
+  $('cal').innerHTML = h;
+  const st = stats();
+  $('statRow').innerHTML = [[cnt, '이번 달 도장'], [st.cur, '지금 연속'], [st.best, '최장 연속'], [st.total, '전체 도장']].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+}
+
+function entryText(e) { return (e.units || []).filter(id => U[id]).map(id => U[id].t).join(' · '); }
+function renderNotes() {
+  const q = $('q').value.trim();
+  const list = Object.values(E).sort((a, b) => b.date.localeCompare(a.date)).filter(e => !q || [e.ref, e.verse, e.note, entryText(e), e.date].join(' ').includes(q));
+  $('nList').innerHTML = list.length ? list.map(e => {
+    const d = parse(e.date);
+    return `<button class="entry" data-d="${esc(e.date)}"><span class="sw">${seal(S.seal, rot(e.date))}${d.getMonth() + 1}.${d.getDate()}</span><span><strong class="eh">${esc(fmtLong(e.date))}</strong><span class="ps">${esc(entryText(e))}</span>${e.ref ? `<span class="ref">${esc(e.ref)}</span>` : ''}${e.verse ? `<span class="verse">${esc(e.verse)}</span>` : ''}${e.note ? `<span class="nt">${esc(e.note)}</span>` : ''}</span></button>`;
+  }).join('') : `<p class="empty mute">${q ? '찾는 노트가 없어요.' : '아직 노트가 없어요. 오늘 첫 도장을 찍어 보세요.'}</p>`;
+}
+
+function renderPlan(ds) {
+  const {rem, end} = eta(ds);
+  $('eta').innerHTML = rem ? `남은 분량 <b>${rem}회분</b>. 하루 ${S.per}회분씩이면 <b>${esc(fmtFull(end))}</b>쯤 구약 1독이 끝나요. 이미 읽은 신명기 30장~사무엘상 16장은 완료로 쳤고, 이미 읽은 신약은 뺐어요.` : '구약 1독 완주! 수고했어요.';
+  $('lines').innerHTML = 'FPS'.split('').map(k => {
+    const ids = IDS[k], dn = ids.filter(id => isDone(id, ds)).length, nx = ids.find(id => !isDone(id, ds));
+    return `<div class="ln"><h3>${LINE[k].name}</h3><p>${LINE[k].range}</p><div class="bar"><i style="width:${dn / ids.length * 100}%"></i></div><div class="cnt"><span>${nx ? '다음: ' + esc(U[nx].t) : '완료'}</span><span>${dn} / ${ids.length}</span></div></div>`;
+  }).join('');
+  for (const b of $('segMode').children) b.setAttribute('aria-pressed', b.dataset.v === S.mode);
+  for (const b of $('segPer').children) b.setAttribute('aria-pressed', +b.dataset.v === S.per);
+  for (const b of $('segVer').children) b.setAttribute('aria-pressed', b.dataset.v === txt());
+  for (const b of $('segGp').children) b.setAttribute('aria-pressed', b.dataset.v === gpMode());
+  if (document.activeElement !== $('gpName')) $('gpName').value = S.gpName || '갓피플성경';
+  $('gpName').disabled = gpMode() !== 'short';
+  $('modeDesc').textContent = S.mode === 'par' ? '매일 역사서와 선지서를 하나씩 같이 읽어요. 역사서가 끝나면 시편이 그 자리에 들어가요.' : '역사서(사무엘상 17장~역대하) → 시편 119:73~150편 → 선지서(이사야 57장~말라기) 순서로 한 줄씩 끝내요.';
+  if (document.activeElement !== $('sealTxt')) $('sealTxt').value = S.seal;
+  $('sealPrev').innerHTML = seal(S.seal, -6);
+  $('map').classList.toggle('editing', editing);
+  $('map').innerHTML = 'FPS'.split('').map(k => {
+    const books = [];
+    for (const id of IDS[k]) { const u = U[id]; if (!books.length || books[books.length - 1].b !== u.b) books.push({b: u.b, ids: []}); books[books.length - 1].ids.push(id); }
+    return `<div class="mline"><h4>${LINE[k].name}</h4>${books.map(g => `<div class="bk"><b>${esc(g.b)}</b><div class="pills">${g.ids.map(id => {
+      const u = U[id], inE = !u.pre && ds.has(id) && !S.extra.includes(id), cls = u.pre ? 'pre' : ds.has(id) ? 'd' : '';
+      const lab = u.t.slice(u.b.length).trim().replace(/[장편]$/, '');
+      return `<button class="pill ${cls}" data-u="${id}" title="${esc(u.t)}"${!editing || u.pre || inE || !ready ? ' disabled' : ''}>${esc(lab)}</button>`;
+    }).join('')}</div></div>`).join('')}</div>`;
+  }).join('');
+}
+
+function renderAll() {
+  const ds = doneSet();
+  renderHeader(ds); renderToday(ds); renderCal(); renderNotes(); renderPlan(ds);
+}
+
+/* ---------- views ---------- */
+const VIEWS = ['today', 'stamps', 'notes', 'plan'];
+function show(v) {
+  view = VIEWS.includes(v) ? v : 'today';
+  for (const x of VIEWS) $('v-' + x).hidden = x !== view;
+  for (const b of document.querySelectorAll('nav button')) { if (b.dataset.v === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+}
+for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => { location.hash = b.dataset.v; show(b.dataset.v); });
+addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+/* ---------- today actions ---------- */
+$('tkList').addEventListener('change', e => {
+  const id = e.target.dataset.u; if (!id || !ready) return;
+  S.checked = e.target.checked ? [...new Set([...S.checked, id])] : S.checked.filter(x => x !== id);
+  e.target.closest('.uc').classList.toggle('on', e.target.checked);
+  updStampBtn(); saveState();
+});
+$('refChips').addEventListener('click', e => { const r = e.target.dataset.ref; if (!r) return; $('nRef').value = r; $('nRef').focus(); });
+$('nDate').addEventListener('change', () => {
+  const e = E[$('nDate').value];
+  if (e && !$('nRef').value && !$('nVerse').value && !$('nNote').value) { $('nRef').value = e.ref || ''; $('nVerse').value = e.verse || ''; $('nNote').value = e.note || ''; }
+});
+function clearForm() { $('nRef').value = ''; $('nVerse').value = ''; $('nNote').value = ''; $('nDate').value = today(); $('nMsg').textContent = ''; }
+$('noteForm').addEventListener('submit', ev => {
+  ev.preventDefault();
+  if (!ready) return;
+  const ds = doneSet(), units = todayUnits(ds).filter(id => S.checked.includes(id));
+  if (!units.length) { $('nMsg').textContent = '읽은 분량을 먼저 체크해 주세요.'; return; }
+  const date = $('nDate').value || today(), prev = E[date] || {};
+  const val = (id, k) => $(id).value.trim() || prev[k] || '';
+  const e = {date, units: [...new Set([...(prev.units || []), ...units])], ref: val('nRef', 'ref'), verse: val('nVerse', 'verse'), note: val('nNote', 'note'), at: prev.at || Date.now(), upd: Date.now()};
+  E[date] = e;
+  S.checked = S.checked.filter(id => !units.includes(id));
+  more = false;
+  clearForm();
+  renderAll();
+  if (date === today()) { const sl = $('tkSeal'); sl.classList.remove('pop'); void sl.offsetWidth; sl.classList.add('pop'); }
+  else toast(`${fmtLong(date)}에 도장을 찍었어요.`);
+  saveEntry(e); saveState();
+});
+$('moreBtn').addEventListener('click', () => {
+  const te = E[today()] || {};
+  more = true;
+  $('nDate').value = today(); $('nRef').value = te.ref || ''; $('nVerse').value = te.verse || ''; $('nNote').value = te.note || '';
+  renderToday(doneSet());
+});
+$('editToday').addEventListener('click', () => openModal(today()));
+
+/* ---------- stamps & notes ---------- */
+$('calPrev').addEventListener('click', () => { calMo--; if (calMo < 0) { calMo = 11; calY--; } renderCal(); });
+$('calNext').addEventListener('click', () => { calMo++; if (calMo > 11) { calMo = 0; calY++; } renderCal(); });
+$('cal').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b && E[b.dataset.d]) openModal(b.dataset.d); });
+$('nList').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) openModal(b.dataset.d); });
+$('q').addEventListener('input', renderNotes);
+
+let lastFocus = null;
+function openModal(date) {
+  const e = E[date]; if (!e) return;
+  modalDate = date; delArm = false; lastFocus = document.activeElement;
+  $('mTitle').textContent = fmtLong(date) + ' 묵상';
+  $('mUnits').textContent = entryText(e) || '체크한 분량 없음';
+  $('mRef').value = e.ref || ''; $('mVerse').value = e.verse || ''; $('mNote').value = e.note || '';
+  $('mMsg').textContent = ''; $('mDel').textContent = '삭제';
+  $('modal').hidden = false; $('mRef').focus();
+}
+function closeModal() { $('modal').hidden = true; modalDate = null; lastFocus?.focus?.(); }
+$('mClose').addEventListener('click', closeModal);
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) closeModal(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });
+$('mSave').addEventListener('click', () => {
+  if (!modalDate || !ready) return;
+  const e = {...E[modalDate], ref: $('mRef').value.trim(), verse: $('mVerse').value.trim(), note: $('mNote').value.trim(), upd: Date.now()};
+  E[modalDate] = e; saveEntry(e); closeModal(); renderAll(); toast('노트를 고쳤어요.');
+});
+$('mDel').addEventListener('click', () => {
+  if (!modalDate || !ready) return;
+  if (!delArm) { delArm = true; $('mDel').textContent = '한 번 더 누르면 삭제'; $('mMsg').textContent = '이 날 도장과 노트가 지워지고, 이 날 체크한 분량은 안 읽은 걸로 돌아가요.'; return; }
+  const d = modalDate; delete E[d]; dropEntry(d); closeModal(); more = false; renderAll(); toast('삭제했어요.');
+});
+
+/* ---------- plan actions ---------- */
+$('segMode').addEventListener('click', e => { const v = e.target.dataset.v; if (!v || !ready || v === S.mode) return; S.mode = v; saveState(); renderAll(); });
+$('segPer').addEventListener('click', e => { const v = +e.target.dataset.v; if (!v || !ready || v === S.per) return; S.per = v; saveState(); renderAll(); });
+$('segVer').addEventListener('click', e => { const v = e.target.dataset.v; if (!TXT.includes(v) || !ready || v === txt()) return; S.txt = v; saveState(); renderAll(); toast(v === 'both' ? '본문을 새번역 | 개역개정 나란히 열어요.' : v === 'SAENEW' ? '본문을 새번역으로 열어요.' : '본문을 개역개정으로 열어요.'); });
+$('segGp').addEventListener('click', e => { const v = e.target.dataset.v; if (!GPMODES.includes(v) || !ready || v === gpMode()) return; S.gp = v; saveState(); renderAll(); });
+$('gpName').addEventListener('input', () => { S.gpName = $('gpName').value.trim() || '갓피플성경'; saveState(); });
+$('gpName').addEventListener('change', renderAll);
+$('sealTxt').addEventListener('input', () => { if (!ready) return; S.seal = [...$('sealTxt').value.trim()].slice(0, 4).join('') || '묵상'; $('sealPrev').innerHTML = seal(S.seal, -6); saveState(); });
+$('sealTxt').addEventListener('change', renderAll);
+$('editTog').addEventListener('change', () => { editing = $('editTog').checked; renderPlan(doneSet()); });
+$('map').addEventListener('click', e => {
+  const b = e.target.closest('.pill'); if (!b || b.disabled || !editing || !ready) return;
+  const id = b.dataset.u;
+  S.extra = S.extra.includes(id) ? S.extra.filter(x => x !== id) : [...S.extra, id];
+  saveState(); renderAll();
+});
+$('bkCopy').addEventListener('click', async () => {
+  const txt = JSON.stringify({app: 'mcheyne-stamp', v: 1, S, E});
+  $('bk').value = txt;
+  try { await navigator.clipboard.writeText(txt); $('bkMsg').textContent = '복사했어요. 메모장 같은 곳에 붙여넣어 두세요.'; }
+  catch (err) { $('bk').select(); $('bkMsg').textContent = '아래 칸의 글자를 전부 선택해서 직접 복사해 주세요.'; }
+});
+$('bkLoad').addEventListener('click', () => {
+  if (!ready) return;
+  let j; try { j = JSON.parse($('bk').value); } catch (err) { $('bkMsg').textContent = '백업 형식이 아니에요.'; return; }
+  if (!j || j.app !== 'mcheyne-stamp' || typeof j.E !== 'object') { $('bkMsg').textContent = '이 앱의 백업이 아니에요.'; return; }
+  const es = Object.values(j.E).filter(e => e && /^\d{4}-\d\d-\d\d$/.test(e.date) && Array.isArray(e.units));
+  for (const e of es) { delete TOMB[e.date]; const x = {date: e.date, units: e.units.filter(id => U[id]), ref: String(e.ref || ''), verse: String(e.verse || ''), note: String(e.note || ''), at: +e.at || Date.now(), upd: Date.now()}; E[x.date] = x; saveEntry(x); }
+  if (j.S) { S = {...S, mode: j.S.mode === 'par' ? 'par' : 'seq', per: [1, 2, 3, 4].includes(+j.S.per) ? +j.S.per : S.per, seal: String(j.S.seal || S.seal).slice(0, 4), txt: TXT.includes(j.S.txt) ? j.S.txt : 'both', gp: GPMODES.includes(j.S.gp) ? j.S.gp : S.gp, gpName: String(j.S.gpName || S.gpName).slice(0, 40), extra: [...new Set([...S.extra, ...(j.S.extra || []).filter(id => U[id])])]}; saveState(); }
+  $('bkMsg').textContent = `노트 ${es.length}개를 불러왔어요.`; renderAll();
+});
+
+/* ---------- 계정 동기화 (Supabase + 구글 로그인, Meditaire와 같은 프로젝트) ---------- */
+// 공개용 anon 키: 서버의 행 수준 보안(RLS)으로 로그인한 본인 기록만 읽고 쓸 수 있다.
+const SUPABASE_URL = 'https://ayumvsgjltfnsymxmnaf.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF5dW12c2dqbHRmbnN5bXhtbmFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA0ODk5MjcsImV4cCI6MjEwNjA2NTkyN30.dNJrqmzWQOfwy5UhiljlZXd5TZZhv90U-JWlMndDyfQ';
+const TABLE = 'bible_saves';
+const sync = {sb: null, user: null, state: 'loading', busy: false, again: false, timer: null, err: ''};
+const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v);
+function scheduleSync(ms = 2000) { if (!sync.user) return; clearTimeout(sync.timer); sync.timer = setTimeout(() => syncNow(), ms); }
+// 합치기: 설정은 더 나중에 바꾼 쪽, 노트는 날짜마다 더 나중에 고친 쪽, 지운 날짜는 지운 시각이 더 나중이면 지움
+function merge(L, Rm) {
+  const S2 = (Rm.S?.upd || 0) > (L.S?.upd || 0) ? Rm.S : L.S;
+  const T = {...(Rm.T || {})};
+  for (const [d, t] of Object.entries(L.T || {})) T[d] = Math.max(T[d] || 0, t);
+  const E2 = {};
+  for (const src of [Rm.E || {}, L.E || {}]) for (const [d, e] of Object.entries(src)) {
+    if (!e || !e.date) continue;
+    if (!E2[d] || (e.upd || 0) > (E2[d].upd || 0)) E2[d] = e;
+  }
+  for (const d of Object.keys(E2)) if ((T[d] || 0) >= (E2[d].upd || 0)) delete E2[d];
+  return {S: {...DEF, ...S2}, E: E2, T};
+}
+async function syncNow(manual) {
+  if (!sync.sb || !sync.user) return;
+  if (sync.busy) { sync.again = true; return; }
+  sync.busy = true; sync.state = 'syncing'; renderAccount();
+  try {
+    const uid = sync.user.id;
+    const {data: row, error} = await sync.sb.from(TABLE).select('data').eq('user_id', uid).maybeSingle();
+    if (error) throw error;
+    const local = {S, E, T: TOMB};
+    const merged = row && row.data && row.data.S ? merge(local, row.data) : clone(local);
+    if (stable(merged) !== stable(local)) { S = merged.S; E = merged.E; TOMB = merged.T; writeLocal(); renderAll(); }
+    if (!row || stable(row.data) !== stable(merged)) {
+      const {error: e2} = await sync.sb.from(TABLE).upsert({user_id: uid, data: merged, updated_at: new Date().toISOString()});
+      if (e2) throw e2;
+    }
+    localStorage.setItem('bible-stamp:syncAt', String(Date.now()));
+    sync.state = 'ready'; sync.err = '';
+    if (manual) toast('동기화했어요.');
+  } catch (err) {
+    sync.state = 'error';
+    const m = String(err?.message || '');
+    sync.err = err?.code === '42P01' || err?.code === 'PGRST205' || /does not exist|could not find the table/i.test(m) ? '서버에 bible_saves 표가 아직 없어요. README의 SQL을 Supabase에서 실행해 주세요.' : '인터넷 연결을 확인해 주세요.';
+    if (manual) toast('동기화하지 못했어요. ' + sync.err);
+  } finally {
+    sync.busy = false; renderAccount();
+    if (sync.again) { sync.again = false; scheduleSync(500); }
+  }
+}
+function renderAccount() {
+  const el = $('acct');
+  if (sync.state === 'loading') { el.innerHTML = '<p class="mute">동기화 준비 중…</p>'; return; }
+  if (sync.state === 'unavailable') { el.innerHTML = '<p class="mute">지금은 동기화를 쓸 수 없어요. 인터넷에 연결된 상태에서 다시 열어 주세요. 기록은 이 기기에 그대로 저장돼요.</p>'; return; }
+  if (!sync.user) {
+    el.innerHTML = '<p>구글로 로그인하면 폰 · 아이패드 · 컴퓨터에서 같은 기록을 써요.</p><p class="small mute">로그인하지 않아도 이 기기에는 그대로 저장돼요. Meditaire에서 로그인했다면 같은 계정이에요.</p><div class="row"><button id="btnLogin" class="primary" type="button">구글로 로그인</button></div>';
+    return;
+  }
+  const at = +(localStorage.getItem('bible-stamp:syncAt') || 0);
+  const when = at ? new Date(at).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '아직 안 함';
+  const st = sync.state === 'syncing' ? '동기화 중…' : sync.state === 'error' ? '마지막 동기화 실패 · ' + sync.err : '마지막 동기화: ' + when;
+  el.innerHTML = `<p><b>${esc(sync.user.email || '로그인됨')}</b></p><p class="small mute">${esc(st)}</p><div class="row"><button id="btnSyncNow" class="ghost" type="button">지금 동기화</button><button id="btnLogout" class="ghost" type="button">로그아웃</button></div>`;
+}
+async function login() {
+  if (!sync.sb) return;
+  const {error} = await sync.sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: new URL('./', location.href).href}});
+  if (error) toast('로그인을 시작하지 못했어요: ' + error.message);
+}
+async function logout() {
+  if (!sync.sb || !confirm('로그아웃할까요? 이 기기의 기록은 그대로 남아요.')) return;
+  await syncNow();
+  await sync.sb.auth.signOut();
+  sync.user = null; renderAccount(); toast('로그아웃했어요.');
+}
+function loadScript(src) {
+  return new Promise(res => { const el = document.createElement('script'); el.src = src; el.onload = () => res(true); el.onerror = () => res(false); document.head.appendChild(el); });
+}
+async function initSync() {
+  const params = new URLSearchParams(location.search);
+  const authError = params.get('error_description') || params.get('error');
+  try {
+    if (!window.supabase) await loadScript('vendor/supabase.js');
+    if (!window.supabase?.createClient) throw new Error('no lib');
+    sync.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {auth: {flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true}});
+    const {data} = await sync.sb.auth.getSession();
+    sync.user = data?.session ? data.session.user : null;
+    sync.sb.auth.onAuthStateChange((ev, session) => {
+      const had = !!sync.user;
+      sync.user = session ? session.user : null;
+      renderAccount();
+      if (sync.user && !had) syncNow();
+    });
+    sync.state = 'ready';
+  } catch (err) { sync.state = 'unavailable'; }
+  if (params.has('code') || authError) history.replaceState(null, '', location.pathname + location.hash);
+  if (authError) toast('로그인하지 못했어요: ' + authError);
+  renderAccount();
+  if (sync.user) syncNow();
+}
+$('acct').addEventListener('click', e => {
+  if (e.target.closest('#btnLogin')) login();
+  else if (e.target.closest('#btnSyncNow')) syncNow(true);
+  else if (e.target.closest('#btnLogout')) logout();
+});
+// 앱으로 돌아오면 받아오고, 떠날 때는 바로 올린다
+document.addEventListener('visibilitychange', () => {
+  if (!sync.user) return;
+  if (document.visibilityState === 'visible') scheduleSync(300);
+  else if (sync.timer) { clearTimeout(sync.timer); syncNow(); }
+});
+
+loadLocal();
+$('nDate').value = today();
+show(location.hash.slice(1));
+renderAll();
+initSync();
+// 날짜가 바뀐 뒤 다시 열면 오늘 화면을 새로 그린다
+let lastDay = today();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && today() !== lastDay) { lastDay = today(); more = false; $('nDate').value = lastDay; renderAll(); } });
+}
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).catch(() => {});
+</script>
+</body>
+</html>
